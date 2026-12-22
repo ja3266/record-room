@@ -2,6 +2,8 @@
 
 Browse a Discogs collection from a phone or computer on your home network. Search by artist, album or year, filter by genre, or pick a random record to play. Open a record to see its pressing on Discogs.
 
+The record view suggests up to four other albums from the full shelf, ranked by shared artist, styles and genres. Release years break ties. Duplicate pressings of the same album are skipped. The suggestions work offline and show why each album matched.
+
 A Raspberry Pi serves the catalog and cached artwork locally. A separate daily sync keeps the last successful snapshot available when the internet goes down. Guests can browse the collection without signing in, and the app never controls audio playback.
 
 ## Quick start
@@ -15,8 +17,8 @@ Open [the sample catalog](http://127.0.0.1:8080/) on the same computer. Press Co
 
 ## Development
 
-- Edit `site/index.html` for the mobile interface. Reload the page to see changes.
-- `site/sample.json` contains eight example records. Keep real exports, cached covers and tokens out of Git.
+- Edit `site/index.html`, `site/style.css` and `site/app.js` for the mobile interface. Reload the page to see changes.
+- `site/sample.json` contains ten example records with original placeholder sleeves. Keep real exports, cached covers and tokens out of Git.
 - `server.py` serves the read-only website. `sync.py` retrieves catalog data and cover art.
 - `connect.py` handles interactive account setup and local previews. `import_csv.py` supports offline imports.
 - Run `python3 -m unittest -v` before committing. Tests use simulated API responses.

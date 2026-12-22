@@ -6,7 +6,7 @@ apt-get install -y --no-install-recommends python3-waitress ca-certificates curl
 id record-room >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin record-room
 install -d /opt/record-room/site
 install -m644 server.py sync.py connect.py import_csv.py /opt/record-room/
-install -m644 site/index.html /opt/record-room/site/
+install -m644 site/index.html site/app.js site/style.css /opt/record-room/site/
 install -d -o record-room -g record-room /var/lib/record-room
 if [ -e /etc/record-room.conf ]; then
   chown root:root /etc/record-room.conf
