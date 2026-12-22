@@ -1,9 +1,128 @@
-{"demo":true,"records":[
-{"title":"Blue Train","artist":"John Coltrane","year":1957,"genres":["Jazz"]},
-{"title":"Hounds of Love","artist":"Kate Bush","year":1985,"genres":["Pop"]},
-{"title":"Innervisions","artist":"Stevie Wonder","year":1973,"genres":["Soul"]},
-{"title":"Marquee Moon","artist":"Television","year":1977,"genres":["Rock"]},
-{"title":"The Low End Theory","artist":"A Tribe Called Quest","year":1991,"genres":["Hip Hop"]},
-{"title":"Vespertine","artist":"Björk","year":2001,"genres":["Electronic"]},
-{"title":"Rumours","artist":"Fleetwood Mac","year":1977,"genres":["Rock"]},
-{"title":"Saxophone Colossus","artist":"Sonny Rollins","year":1956,"genres":["Jazz"]}]}
+{
+  "demo": true,
+  "records": [
+    {
+      "title": "Blue Train",
+      "artist": "John Coltrane",
+      "year": 1957,
+      "genres": [
+        "Jazz"
+      ],
+      "styles": [
+        "Hard Bop"
+      ],
+      "format": "Vinyl · LP"
+    },
+    {
+      "title": "Hounds of Love",
+      "artist": "Kate Bush",
+      "year": 1985,
+      "genres": [
+        "Pop"
+      ],
+      "styles": [
+        "Art Pop"
+      ],
+      "format": "Vinyl · LP"
+    },
+    {
+      "title": "Innervisions",
+      "artist": "Stevie Wonder",
+      "year": 1973,
+      "genres": [
+        "Soul",
+        "Funk"
+      ],
+      "styles": [
+        "Funk"
+      ],
+      "format": "Vinyl · LP"
+    },
+    {
+      "title": "Marquee Moon",
+      "artist": "Television",
+      "year": 1977,
+      "genres": [
+        "Rock"
+      ],
+      "styles": [
+        "Art Rock"
+      ],
+      "format": "Vinyl · LP"
+    },
+    {
+      "title": "The Low End Theory",
+      "artist": "A Tribe Called Quest",
+      "year": 1991,
+      "genres": [
+        "Hip Hop"
+      ],
+      "styles": [
+        "Jazz Rap"
+      ],
+      "format": "Vinyl · LP"
+    },
+    {
+      "title": "Vespertine",
+      "artist": "Björk",
+      "year": 2001,
+      "genres": [
+        "Electronic",
+        "Pop"
+      ],
+      "styles": [
+        "Art Pop"
+      ],
+      "format": "Vinyl · LP"
+    },
+    {
+      "title": "Rumours",
+      "artist": "Fleetwood Mac",
+      "year": 1977,
+      "genres": [
+        "Rock"
+      ],
+      "styles": [
+        "Soft Rock"
+      ],
+      "format": "Vinyl · LP"
+    },
+    {
+      "title": "Saxophone Colossus",
+      "artist": "Sonny Rollins",
+      "year": 1956,
+      "genres": [
+        "Jazz"
+      ],
+      "styles": [
+        "Hard Bop"
+      ],
+      "format": "Vinyl · LP"
+    },
+    {
+      "title": "Maggot Brain",
+      "artist": "Funkadelic",
+      "genres": [
+        "Funk",
+        "Rock"
+      ],
+      "styles": [
+        "Psychedelic Rock"
+      ],
+      "year": 1971,
+      "format": "Vinyl · LP"
+    },
+    {
+      "title": "Illmatic",
+      "artist": "Nas",
+      "genres": [
+        "Hip Hop"
+      ],
+      "styles": [
+        "Boom Bap"
+      ],
+      "year": 1994,
+      "format": "Vinyl · LP"
+    }
+  ]
+}

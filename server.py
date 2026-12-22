@@ -10,6 +10,8 @@ state = Path(os.getenv('STATE_DIRECTORY', site))
 def make_app(state, private=False):
     catalog = site/'sample.json' if state == site else state/'collection.json'
     routes = {'/': (site/'index.html', 'text/html; charset=utf-8'),
+              '/style.css': (site/'style.css', 'text/css; charset=utf-8'),
+              '/app.js': (site/'app.js', 'text/javascript; charset=utf-8'),
               '/collection.json': (catalog, 'application/json')}
 
     def app(env, respond):

@@ -25,6 +25,19 @@ class Tests(unittest.TestCase):
                 sync.sync()
             self.assertEqual(saved.read_text(),'original')
 
+    def test_pressing_info(self):
+        info = dict(id=1, title='T', artists=[dict(name='A')], styles=['Hard Bop'],
+                    labels=[dict(name='Example', catno='LP-01')],
+                    formats=[dict(name='Vinyl', descriptions=['LP', 'Mono'])])
+        page = dict(pagination=dict(page=1,pages=1,items=1),
+                    releases=[dict(instance_id=1,basic_information=info)])
+        with patch.object(sync, 'fetch', return_value=page):
+            rows, _ = sync.collect('test')
+        self.assertEqual(rows[0]['format'], 'Vinyl · LP · Mono')
+        self.assertEqual(rows[0]['label'], 'Example')
+        self.assertEqual(rows[0]['catno'], 'LP-01')
+        self.assertEqual(rows[0]['styles'], ['Hard Bop'])
+
     def test_csv(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(import_csv,'root',Path(tmp)):
             import_csv.convert(io.StringIO('Artist,Title,Released,release_id,Notes\nA,T,1990,123,private'))
@@ -33,6 +46,6 @@ class Tests(unittest.TestCase):
             self.assertEqual(json.loads(result)['records'][0]['id'],123)
 
     def test_routes(self):
-        for url,method,code in [('/','GET','200'),('/collection.json','GET','200'),('/covers/../server.py','GET','404'),('/','POST','405')]:
+        for url,method,code in [('/','GET','200'),('/style.css','GET','200'),('/app.js','GET','200'),('/collection.json','GET','200'),('/covers/../server.py','GET','404'),('/','POST','405')]:
             server.app(dict(PATH_INFO=url,REQUEST_METHOD=method),
                        lambda status,h:self.assertEqual(status[:3],code))

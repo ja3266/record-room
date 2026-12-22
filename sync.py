@@ -38,10 +38,15 @@ def collect(user, token=None, allow_empty=False):
             rid = int(b['id'])
             seen.add(item['instance_id'])
             images[rid] = b.get('cover_image') or b.get('thumb')
+            labels = b.get('labels') or [{}]
+            label = labels[0]
             records.append(dict(id=rid, title=b['title'],
                 artist=', '.join(re.sub(r' \(\d+\)$','',a['name']) for a in b['artists']),
                 year=b.get('year') or '', genres=b.get('genres', []),
-                format=', '.join(f['name'] for f in b.get('formats', [])),
+                styles=b.get('styles') or [], label=label.get('name', ''),
+                catno=label.get('catno', ''),
+                format=' / '.join(' · '.join([f['name'], *(f.get('descriptions') or [])])
+                                  for f in b.get('formats', [])),
                 added=item.get('date_added','')))
         if page >= meta['pages']:
             break
