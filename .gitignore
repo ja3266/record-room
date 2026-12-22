@@ -1,0 +1,29 @@
+# Local credentials and personal configuration
+.env
+.env.*
+*.conf
+*.pem
+*.key
+*.token
+secrets.*
+credentials.*
+.netrc
+
+# Discogs exports, synced snapshots and cached art
+collection.json
+*.csv
+covers/
+state/
+*.tmp
+*.zip
+
+# Python and local tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+.DS_Store
+.idea/
+.vscode/

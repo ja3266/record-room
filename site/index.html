@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>The Record Room</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:32px 5vw 60px;max-width:1460px;background:#f6f1e6;color:#241f1b;font:16px system-ui}
+header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,section{justify-content:space-between}
+header{border-bottom:2px solid;padding-bottom:21px}
+h1{font: bold clamp(34px,5vw,76px)/1 Georgia;letter-spacing:-.06em;margin:0}
+button,input,select,a{font:inherit;color:inherit;border:1px solid #b5ad9e;background:transparent;padding:12px;border-radius:8px;min-width:0}
+button,select{cursor:pointer}
+#pick,a{background:#ac361c;color:white;border:none;font-weight:650;padding:14px 20px}
+nav{margin:24px 0 10px}
+input{flex:1 1 300px;background:#fffdf7}
+select{flex:1 1 120px}
+section{font: bold 13px monospace;text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px}
+#reset{border:none;text-decoration:underline}
+main{display:grid;gap:26px 18px;grid-template-columns:repeat(auto-fill,minmax(min(195px,43%),1fr))}
+main button{text-align:left;border:none;padding:0;align-self:start}
+.art{aspect-ratio:1;background:var(--ink);position:relative;overflow:hidden;box-shadow:0 3px 7px #34240822;border-radius:3px}
+.art:before{content:"";position:absolute;width:93%;aspect-ratio:1;top:18%;left:18%;border-radius:100%;background:radial-gradient(circle,#faf0dc 1%,var(--ink) 1% 24%,transparent 25%),repeating-radial-gradient(#181717 0 3px,#363431 4px)}
+.art:after{content:attr(data-label);position:absolute;top:6%;left:6%;color:#fff6df;font:bold 14px monospace;letter-spacing:.1em}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+b,small{display:block;overflow-wrap:anywhere}
+b{margin:12px 0 4px;font-size:17px}
+small{font-size:14px;color:#60594f}
+button:hover b{text-decoration:underline}
+dialog{width:min(390px,92%);border:none;border-radius:12px;background:#f6f1e6;color:inherit;padding:20px}
+dialog::backdrop{background:#171412bb}
+dialog b{font: bold 26px Georgia}
+dialog button{margin-bottom:12px}
+a{display:block;text-align:center}
+@media(max-width:650px){body{padding-top:22px}#pick{width:100%;margin-top:10px}h1{font-size:10vw}main{gap:20px 12px}}
+</style>
+<header><h1>The Record Room</h1><button id=pick disabled>⚄ &nbsp; Pick a record</button></header>
+<nav><input id=q type=search placeholder="Search artists, albums or years" aria-label=Search>
+<select id=genre aria-label=Genre><option value="">All genres</option></select>
+<select id=sort aria-label="Sort by"><option value=artist>Artist A–Z</option><option value=title>Album A–Z</option><option value=year>Year ↓</option><option value=added>Recently added</option></select></nav>
+<section><span id=count aria-live=polite>Loading collection…</span><button id=reset>Clear filters</button></section>
+<main></main><dialog><button id=closeBtn>← Back to collection</button><article></article></dialog>
+<script>
+const $=s=>document.querySelector(s), q=$('#q'), genre=$('#genre'), sort=$('#sort'), pick=$('#pick')
+let records=[],shown=[],demo=false
+function add(parent,tag,text=''){
+ const el=document.createElement(tag);el.textContent=text;parent.append(el);return el
+}
+function card(el,r){
+ const art=add(el,'div');art.className='art'
+ art.style.setProperty('--ink',['#b94826','#216359','#b37c27','#414965','#8b3944'][r.index%5])
+ art.dataset.label='RR / '+String(r.index+1).padStart(3,'0')
+ art.dataset.release=r.id
+ if(r.cover)showCover(art,r.id)
+ add(el,'b',r.title);add(el,'small',[r.artist,r.year].filter(Boolean).join(' · '))
+}
+function showCover(art,id){
+ const img=add(art,'img');img.alt='';img.loading='lazy';img.onerror=()=>img.remove();img.src='/covers/'+id+'.jpg'
+}
+function detail(r){
+ const el=$('article');el.replaceChildren();card(el,r)
+ add(el,'p',[r.format,...r.genres].filter(Boolean).join(' · '))
+ if(r.id){const a=add(el,'a','View pressing on Discogs ↗');a.href='https://www.discogs.com/release/'+r.id;a.target='_blank';a.rel='noopener'}
+ $('dialog').showModal()
+}
+const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+function render(){
+ if(!records.length)return
+ const key=sort.value
+ shown=records.filter(r=>(!genre.value||r.genres.includes(genre.value))&&clean(q.value.trim()).split(/\s+/).every(w=>r.search.includes(w)))
+ shown.sort((a,b)=>key==='year'?b.year-a.year:key==='added'?(b.added||'').localeCompare(a.added||''):a[key].localeCompare(b[key]))
+ pick.disabled=!shown.length
+ $('#count').textContent=(demo?'Sample · ':'')+(shown.length?shown.length+(shown.length===1?' record':' records'):'No matches')
+ const main=$('main');main.replaceChildren()
+ for(const r of shown){const btn=add(main,'button');card(btn,r);btn.onclick=()=>detail(r)}
+}
+$('#closeBtn').onclick=()=>$('dialog').close()
+pick.onclick=()=>detail(shown[Math.floor(Math.random()*shown.length)])
+$('#reset').onclick=()=>{q.value=genre.value='';render()}
+q.oninput=genre.onchange=sort.onchange=render
+fetch('/collection.json').then(r=>r.json()).then(data=>{
+ demo=data.demo;records=data.records
+ if(data.pending)setTimeout(refreshCovers,12000)
+ records.forEach((r,index)=>{r.index=index;r.search=clean([r.artist,r.title,r.year,...r.genres].join(' '))})
+ for(const g of [...new Set(records.flatMap(r=>r.genres))].sort())add(genre,'option',g)
+ genre.hidden=genre.options.length===1
+ render()
+}).catch(()=>{$('#count').textContent='Collection unavailable. Refresh in a minute.'})
+async function refreshCovers(){
+ try{
+  const data=await (await fetch('/collection.json')).json()
+  const available=new Set(data.records.filter(r=>r.cover).map(r=>r.id))
+  for(const r of records)if(available.has(r.id))r.cover=true
+  for(const art of document.querySelectorAll('.art')){
+   const id=Number(art.dataset.release)
+   if(available.has(id)&&!art.querySelector('img'))showCover(art,id)
+  }
+  if(data.pending)setTimeout(refreshCovers,12000)
+ }catch{/* Keep the current list visible if the connection drops. */}
+}
+</script></html>

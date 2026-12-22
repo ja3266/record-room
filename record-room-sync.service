@@ -1,0 +1,19 @@
+[Unit]
+Description=Update local Discogs catalog
+ConditionPathExists=/etc/record-room.conf
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=record-room
+EnvironmentFile=/etc/record-room.conf
+StateDirectory=record-room
+ExecStart=/usr/bin/python3 /opt/record-room/sync.py
+Nice=10
+Restart=on-failure
+RestartSec=1h
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+NoNewPrivileges=yes

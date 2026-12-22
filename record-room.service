@@ -1,0 +1,17 @@
+[Unit]
+Description=The Record Room catalog
+StartLimitIntervalSec=0
+
+[Service]
+User=record-room
+Environment=STATE_DIRECTORY=/var/lib/record-room
+ExecStart=/usr/bin/python3 /opt/record-room/server.py --pi
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
