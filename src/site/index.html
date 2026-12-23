@@ -28,6 +28,14 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9m5 0h4M3 17h4m5 0h9"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg>
       <select id="genre" aria-label="Genre"><option value="">All genres</option></select>
     </label>
+    <label id="styles">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l11-3v11M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg>
+      <select id="style" aria-label="Style"><option value="">All styles</option></select>
+    </label>
+    <label id="years">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+      <select id="year" aria-label="Release year or decade"><option value="">All years</option></select>
+    </label>
     <label>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18m-4-4 4 4 4-4M13 7l4-4 4 4m-4-4v18"/></svg>
       <select id="sort" aria-label="Sort by">
@@ -36,6 +44,13 @@
       </select>
     </label>
   </nav>
+  <div class="motion" hidden>
+    <button id="shake" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2M3 8q-2 4 0 8M21 8q2 4 0 8"/></svg>
+      Shake to pick
+    </button>
+    <span id="motionStatus" role="status"></span>
+  </div>
   <section class="toolbar">
     <h2 id="count" aria-live="polite">Loading collection…</h2>
     <button id="reset" hidden>Clear filters</button>
@@ -52,9 +67,19 @@
   <dialog aria-labelledby="album">
     <div class="top">
       <button id="back" hidden>← Previous record</button>
+      <button id="again" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
+        Spin again
+      </button>
       <button id="closeBtn" aria-label="Close" autofocus>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
       </button>
+    </div>
+    <div id="turntable" hidden>
+      <div class="dial" aria-hidden="true">
+        <div class="disc"><div id="label"></div></div>
+      </div>
+      <p id="spinning"></p>
     </div>
     <article></article>
     <section id="related"><h3>Similar records</h3><div></div></section>
