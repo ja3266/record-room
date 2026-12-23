@@ -59,7 +59,7 @@ function sleeve(art, r) {
 function showCover(art, id) {
   const img = add(art,'img')
   img.alt = ''
-  img.loading = 'lazy'
+  img.loading = art.closest('dialog') ? 'eager' : 'lazy'
   img.onerror = () => {
     img.remove()
     if (!art.firstElementChild) sleeve(art, records[Number(art.dataset.index)])
@@ -70,8 +70,8 @@ function showCover(art, id) {
 function artwork(parent, r) {
   const art = add(parent,'span','','art')
   art.dataset.index = r.index
+  if (!r.cover || !r.id || parent.id === 'label') sleeve(art,r)
   if (r.cover && r.id) showCover(art,r.id)
-  else sleeve(art,r)
 }
 
 function card(parent, r, reason) {
@@ -118,9 +118,13 @@ function similar(current) {
   return result
 }
 
-function detail(r) {
+function detail(r, picked = false) {
+  dialog.setAttribute('aria-labelledby','album')
+  again.hidden = !picked || shown.length < 2
   const article = $('article')
   dialog.style.setProperty('--peak', (20+(r.index*37)%65)+'%')
+  article.hidden = false
+  article.classList.toggle('reveal',picked)
   article.replaceChildren()
   artwork(article,r)
   const info = add(article,'div','','info')
@@ -146,43 +150,195 @@ function detail(r) {
   const row = $('#related > div')
   row.replaceChildren()
   for (const {item,reason} of matches) card(row,item,reason)
-  trail.push(r)
+  trail.push({record:r,picked})
   $('#back').hidden = trail.length < 2
   if (!dialog.open) dialog.showModal()
-  else ($('#back').hidden ? $('#closeBtn') : $('#back')).focus()
+  else {
+    const focus = picked ? $('#album') : $('#back').hidden ? $('#closeBtn') : $('#back')
+    if (picked) focus.tabIndex = -1
+    focus.focus({preventScroll:true})
+  }
   dialog.scrollTop = 0
 }
 $('#back').onclick = () => {
   trail.pop()
-  detail(trail.pop())
+  const {record,picked} = trail.pop()
+  detail(record,picked)
 }
 $('#closeBtn').onclick = () => dialog.close()
-dialog.onclose = () => { trail.length = 0 }
+dialog.onclose = () => {
+  if (dialog.open) return
+  stopSpin()
+  trail.length = 0
+}
 dialog.onclick = e => {
   if (e.target !== dialog) return
   const box = dialog.getBoundingClientRect()
   if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) dialog.close()
 }
-pick.onclick = () => detail(shown[Math.floor(Math.random()*shown.length)])
+// Draw once, then slow the label changes down to land on that record.
+const turntable = $('#turntable'), again = $('#again')
+let lastPick, spinTimer
+
+function stopSpin() {
+  clearTimeout(spinTimer)
+  turntable.hidden = true
+  $('#label').replaceChildren()
+}
+
+function spin() {
+  if (!shown.length || !turntable.hidden) return
+  const pool = shown.length > 1 ? shown.filter(r => r !== lastPick) : shown
+  const winner = pool[Math.floor(Math.random()*pool.length)]
+  function reveal() {
+    if (!turntable.hidden && !dialog.open) return
+    stopSpin()
+    lastPick = winner
+    trail.length = 0
+    detail(winner, true)
+  }
+  if (reduced.matches) return reveal()
+
+  $('article').hidden = $('#related').hidden = again.hidden = $('#back').hidden = true
+  dialog.style.setProperty('--peak','50%')
+  dialog.setAttribute('aria-labelledby','spinning')
+  $('#spinning').textContent = shown.length === 1 ? 'One matching record' : 'Picking from '+shown.length+' records'
+  turntable.hidden = false
+  if (!dialog.open) dialog.showModal()
+  else $('#closeBtn').focus()
+  dialog.scrollTop = 0
+
+  const others = shown.filter(r => r !== winner)
+  const start = Math.floor(Math.random()*others.length)
+  const intervals = others.length ? [115,135,170,230,320,600] : [1570]
+  function changeLabel(i) {
+    if (!dialog.open) return
+    const final = i === intervals.length-1
+    const label = $('#label')
+    label.replaceChildren()
+    artwork(label, final ? winner : others[(start+i)%others.length])
+    spinTimer = setTimeout(final ? reveal : () => changeLabel(i+1), intervals[i])
+  }
+  changeLabel(0)
+}
+pick.onclick = again.onclick = spin
+
+// Require two quick reversals on one axis. A single bump or tilt isn't a shake.
+const shake = $('#shake'), motionStatus = $('#motionStatus')
+$('.motion').hidden = !navigator.maxTouchPoints
+let sensorTimer, peak, reversals = 0, cooldown = 0
+
+const readable = a => a && [a.x,a.y,a.z].every(Number.isFinite)
+function motion(event) {
+  const linear = readable(event.acceleration)
+  const a = linear ? event.acceleration : event.accelerationIncludingGravity
+  if (!readable(a)) return
+  clearTimeout(sensorTimer)
+  const now = performance.now()
+  if (document.hidden || now < cooldown || !shown.length || (dialog.open && again.hidden) ||
+      document.activeElement === q) {
+    peak = null
+    return
+  }
+  const axes = [a.x,a.y,a.z]
+  const axis = axes.reduce((best,v,i) => Math.abs(v) > Math.abs(axes[best]) ? i : best, 0)
+  const value = axes[axis]
+  if (Math.abs(value) < (linear ? 12 : 15)) return
+  if (!peak || now - peak.time > 380) reversals = 0
+  else if (now - peak.time < 55 || axis !== peak.axis || value*peak.value >= 0) return
+  else reversals++
+  peak = {time:now,axis,value}
+  if (reversals < 2) return
+  peak = null
+  cooldown = now + 2400
+  spin()
+}
+
+function disableShake(message = '') {
+  window.removeEventListener('devicemotion',motion)
+  clearTimeout(sensorTimer)
+  peak = null
+  shake.setAttribute('aria-pressed','false')
+  motionStatus.textContent = message
+}
+
+shake.onclick = async () => {
+  if (shake.getAttribute('aria-pressed') === 'true') return disableShake()
+  if (!window.isSecureContext) return disableShake('Shake needs HTTPS. Tap the record icon to pick instead.')
+  if (!window.DeviceMotionEvent) return disableShake('Motion unavailable. Tap the record icon to pick instead.')
+  shake.disabled = true
+  try {
+    if (DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted') {
+      return disableShake('Motion access denied. You can still tap the record icon.')
+    }
+    shake.setAttribute('aria-pressed','true')
+    motionStatus.textContent = ''
+    window.addEventListener('devicemotion',motion)
+    sensorTimer = setTimeout(() => disableShake('No motion data. Try tapping the record icon.'), 5000)
+  } catch {
+    disableShake('Motion unavailable. Tap the record icon to pick instead.')
+  } finally {
+    shake.disabled = false
+  }
+}
+
+const styleFilter = $('#style'), year = $('#year')
+const decade = y => (y - y%10)+'s'
+function addYears() {
+  const years = [...new Set(records.map(r => Number(r.year)).filter(y => y > 0))].sort((a,b) => b-a)
+  $('#years').hidden = !years.length
+  if (!years.length) return
+  const decades = add(year,'optgroup')
+  decades.label = 'Decades'
+  for (const d of new Set(years.map(decade))) add(decades,'option',d)
+  const exact = add(year,'optgroup')
+  exact.label = 'Release years'
+  for (const y of years) add(exact,'option',y)
+}
+
+// Each menu offers the choices that still work with the other filters.
+function filterRecords() {
+  const words = clean(q.value.trim()).split(/\s+/)
+  const genres = new Set(), styles = new Set(), years = new Set()
+  const matches = []
+  for (const r of records) {
+    if (!words.every(w => r.search.includes(w))) continue
+    const genreOK = !genre.value || r.genres.includes(genre.value)
+    const styleOK = !styleFilter.value || r.styles.includes(styleFilter.value)
+    const yearOK = !year.value || year.value === String(r.year) || year.value === decade(r.year)
+    if (styleOK && yearOK) for (const g of r.genres) genres.add(g)
+    if (genreOK && yearOK) for (const s of r.styles) styles.add(s)
+    if (genreOK && styleOK && r.year) {
+      years.add(String(r.year))
+      years.add(decade(r.year))
+    }
+    if (genreOK && styleOK && yearOK) matches.push(r)
+  }
+  for (const [menu,available] of [[genre,genres],[styleFilter,styles],[year,years]]) {
+    for (const option of menu.options) {
+      option.disabled = !!option.value && !option.selected && !available.has(option.value)
+    }
+  }
+  return matches
+}
 
 function render() {
-  const words = clean(q.value.trim()).split(/\s+/)
   const key = sort.value
-  shown = records.filter(r => (!genre.value || r.genres.includes(genre.value)) && words.every(w => r.search.includes(w)))
+  shown = filterRecords()
   shown.sort((a,b) => {
     if (key === 'year') return b.year-a.year
     if (key === 'added') return (b.added || '').localeCompare(a.added || '')
     return a[key].localeCompare(b[key])
   })
   pick.disabled = !shown.length
-  $('#reset').hidden = !genre.value && !q.value
+  $('#reset').hidden = !genre.value && !styleFilter.value && !year.value && !q.value
   $('#count').textContent = shown.length ? (demo ? 'Sample collection' : 'Collection') : 'No matches'
   if (shown.length) add($('#count'),'span',shown.length+(shown.length === 1 ? ' record' : ' records'))
   main.replaceChildren()
   for (const item of shown) card(main,item)
 }
-$('#reset').onclick = () => { q.value = genre.value = ''; render(); q.focus() }
-q.oninput = genre.onchange = sort.onchange = render
+$('#reset').onclick = () => { q.value = genre.value = styleFilter.value = year.value = ''; render(); q.focus() }
+q.oninput = genre.onchange = styleFilter.onchange = year.onchange = sort.onchange = render
 for (const view of ['list','grid']) {
   $('#'+view).onclick = () => {
     main.classList.toggle('list',view === 'list')
@@ -219,6 +375,9 @@ loadCatalog().then(data => {
   })
   for (const g of [...new Set(records.flatMap(r => r.genres))].sort()) add(genre,'option',g)
   $('#genres').hidden = genre.options.length === 1
+  for (const style of [...new Set(records.flatMap(r => r.styles))].sort()) add(styleFilter,'option',style)
+  $('#styles').hidden = styleFilter.options.length === 1
+  addYears()
   render()
   if (data.pending) setTimeout(refreshCovers,12000)
 }).catch(() => { $('#count').textContent = 'Collection unavailable. Refresh in a minute.' })
