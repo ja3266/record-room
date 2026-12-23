@@ -3,6 +3,7 @@ import os
 import re
 import time
 import threading
+import sys
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
@@ -97,12 +98,32 @@ def cache_covers(state, records, images, stop):
     save_list(state, records, pending=False)
 
 
+def stage_initial(state, payload):
+    """Run as the service user. Never put the token or private notes in the snapshot."""
+    publish(state/'initial.json', json.dumps(payload).encode())
+
+
+def next_collection(state, user, token):
+    initial = state/'initial.json'
+    if initial.exists():
+        try:
+            data = json.loads(initial.read_bytes())
+        finally:
+            initial.unlink(missing_ok=True)
+        if data['user'] == user:
+            return data['records'], {int(k): v for k, v in data['images'].items()}
+    return collect(user, token)
+
+
 def sync():
-    records, images = collect(os.environ['DISCOGS_USER'], os.getenv('DISCOGS_TOKEN'))
+    records, images = next_collection(root, os.environ['DISCOGS_USER'], os.getenv('DISCOGS_TOKEN'))
     save_list(root, records, pending=True)
     cache_covers(root, records, images, threading.Event())
     print('Published', len(records), 'records')
 
 
 if __name__ == '__main__':
-    sync()
+    if sys.argv[1:] == ['--stage']:
+        stage_initial(Path('/var/lib/record-room'), json.load(sys.stdin))
+    else:
+        sync()

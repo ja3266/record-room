@@ -46,16 +46,23 @@ class ConnectionTests(unittest.TestCase):
         configure.assert_not_called()
         with patch('connect.account', return_value='NewUser'), patch('sync.collect') as collect:
             collect.return_value = [], {}
-            connect.main()
+            with self.assertRaises(SystemExit):
+                connect.main()
             configure.assert_not_called()
             collect.return_value = [{'id':1}], {}
-            with patch('builtins.input',return_value=''):
-                connect.main()
-            configure.assert_not_called()
-            with patch('builtins.input',return_value='y'):
-                connect.main()
+            with patch.object(Path, 'exists', return_value=True):
+                with patch('builtins.input',return_value=''), self.assertRaises(SystemExit):
+                    connect.main()
+                configure.assert_not_called()
+                with patch('builtins.input',return_value='y'):
+                    connect.main()
             collect.assert_called_with('NewUser','example',allow_empty=True)
-            configure.assert_called_once_with('NewUser','example')
+            configure.assert_called_once_with('NewUser','example',[{'id':1}],{})
+            configure.reset_mock()
+            with patch.object(Path, 'exists', return_value=False), patch('builtins.input') as confirm:
+                connect.main()
+                confirm.assert_not_called()
+                configure.assert_called_once()
         self.assertNotIn('example', out.getvalue())
 
     def test_preview(self):
