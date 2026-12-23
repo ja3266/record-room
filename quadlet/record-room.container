@@ -1,0 +1,23 @@
+[Unit]
+Description=The Record Room catalog (Podman)
+StartLimitIntervalSec=0
+RequiresMountsFor=/var/lib/record-room
+
+[Container]
+Image=@IMAGE@
+Pull=never
+User=@UID@
+Group=@GID@
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Volume=/var/lib/record-room:/var/lib/record-room:ro
+PublishPort=0.0.0.0:8080:8080
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

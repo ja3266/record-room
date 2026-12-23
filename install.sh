@@ -1,24 +1,50 @@
 #!/bin/sh
 set -eu
+if [ "$(id -u)" != 0 ]; then exec sudo /bin/sh "$0" "$@"; fi
 cd "$(dirname "$0")"
-case "${1:-}" in
-  ''|--switch-account|--csv) ;;
-  *) echo 'Usage: sudo ./install.sh [--switch-account | --csv]' >&2; exit 2 ;;
-esac
-[ "$#" -le 1 ] || exit 2
-if [ "$(id -u)" != 0 ]; then exec sudo /bin/sh ./install.sh "$@"; fi
+mode=
+check=no
+runtime=native
+if [ -f /etc/containers/systemd/record-room.container ]; then runtime=quadlet; fi
+for arg in "$@"; do
+  case "$arg" in
+    --switch-account|--csv) mode=$arg ;;
+    --native) runtime=native ;;
+    --quadlet) runtime=quadlet ;;
+    --check) check=yes ;;
+    *) echo 'Usage: sudo ./install.sh [--quadlet | --native] [--switch-account | --csv] [--check]' >&2; exit 2 ;;
+  esac
+done
 [ -d /run/systemd/system ] || { echo 'Run this installer on the Pi with systemd.' >&2; exit 1; }
 exec 9>/run/record-room-install.lock
 flock -n 9 || { echo 'An installation is already in progress.' >&2; exit 1; }
-export DEBIAN_FRONTEND=noninteractive
-if ! /usr/bin/python3 -c 'import waitress' 2>/dev/null || ! command -v curl >/dev/null || [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
-  apt-get update
-  apt-get install -y --no-install-recommends python3-waitress ca-certificates curl
+if [ "$check" = yes ] && { [ "$runtime" != quadlet ] || [ -n "$mode" ]; }; then
+  echo 'Use --check only with --quadlet and without account changes.' >&2
+  exit 2
 fi
+export DEBIAN_FRONTEND=noninteractive
+packages="python3 ca-certificates curl"
+if [ "$runtime" = quadlet ]; then
+  if [ ! -f /sys/fs/cgroup/cgroup.controllers ]; then
+    echo 'Quadlet requires cgroup v2. No services changed.' >&2
+    exit 1
+  fi
+  packages="$packages podman netavark aardvark-dns"
+else
+  packages="$packages python3-waitress"
+fi
+for pkg in $packages; do
+  if [ "$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)" != 'install ok installed' ]; then
+    apt-get update
+    apt-get install -y --no-install-recommends $packages
+    break
+  fi
+done
 id record-room >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin record-room
+if [ "$check" = yes ]; then
+  exec /usr/bin/python3 pi_runtime.py check
+fi
 install -d /opt/record-room/site
-install -m644 server.py sync.py connect.py import_csv.py /opt/record-room/
-install -m644 site/index.html site/app.js site/style.css /opt/record-room/site/
 install -d -o record-room -g record-room /var/lib/record-room
 config=/etc/record-room.conf
 catalog=/var/lib/record-room/collection.json
@@ -26,23 +52,8 @@ if [ -e "$config" ]; then
   chown root:root "$config"
   chmod 600 "$config"
 fi
-install -m644 record-room.service record-room-sync.service record-room-sync.timer /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable record-room.service
-systemctl restart record-room.service
+/usr/bin/python3 pi_runtime.py "$runtime"
 base=http://127.0.0.1:8080
-tries=0
-until curl --noproxy '*' -fs --max-time 3 "$base/" >/dev/null; do
-  tries=$((tries+1))
-  [ "$tries" -lt 15 ] || { echo 'Web startup failed. Check sudo journalctl -u record-room.service' >&2; exit 1; }
-  sleep 1
-done
-systemctl is-active --quiet record-room.service
-for asset in app.js style.css; do
-  curl --noproxy '*' -fsS --max-time 5 "$base/$asset" >/dev/null
-done
-
-mode=${1:-}
 if [ "$mode" = --csv ]; then
   systemctl disable --now record-room-sync.timer
   systemctl stop record-room-sync.service

@@ -1,0 +1,9 @@
+**
+!Containerfile
+!server.py
+!sync.py
+!site/
+site/*
+!site/index.html
+!site/style.css
+!site/app.js
