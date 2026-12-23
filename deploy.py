@@ -1,4 +1,4 @@
-"""Deploy a working tree over SSH. Only the Pi prompts for the Discogs token."""
+"""Serve Record Room locally or deploy to an explicitly named SSH destination."""
 import argparse
 import io
 import json
@@ -73,17 +73,36 @@ def verify(url):
         return len(records)
 
 
-def main():
-    parser = argparse.ArgumentParser(description='Install or update Record Room on Raspberry Pi OS.')
-    parser.add_argument('target', type=destination, nargs='?', default='admin@raspberrypi.local')
-    parser.add_argument('--switch-account', action='store_true', help='Prompt for a different Discogs token')
-    parser.add_argument('--no-open', action='store_true', help='Skip opening the catalog after verification')
-    args = parser.parse_args()
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description='Run locally and remember your Discogs account on first use. Only an explicit remote target uses SSH.',
+        allow_abbrev=False)
+    targets = parser.add_mutually_exclusive_group()
+    targets.add_argument('--target', metavar='DEST', type=destination,
+                         help='local (default) or an SSH destination such as admin@musicroom.local')
+    targets.add_argument('host', nargs='?', type=destination, help='Shorthand for --target DEST')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--switch-account', action='store_true',
+                       help='Connect or replace the Discogs account on the selected target')
+    modes.add_argument('--sample', action='store_true', help='Use the offline sample locally, ignoring saved settings')
+    parser.add_argument('--port', type=int, help='Local HTTP port (default 8080)')
+    parser.add_argument('--no-open', action='store_true', help='Skip opening a browser')
+    args = parser.parse_args(argv)
+    target = args.target or args.host or 'local'
+    if target == 'local':
+        if args.port is not None and not 1 <= args.port <= 65535:
+            parser.error('--port must be between 1 and 65535.')
+        from local_deploy import serve
+        return serve(port=args.port or 8080, switch=args.switch_account,
+                     sample=args.sample, open_browser=not args.no_open)
+
+    if args.port is not None or args.sample:
+        parser.error('--port and --sample are local-only options.')
     if not sys.stdin.isatty():
         parser.error('Run this in an interactive terminal for the secure SSH prompts.')
-    url = 'http://' + args.target.split('@')[-1] + ':8080/'
-    print(f'Deploying Record Room to {args.target}…', flush=True)
-    install(args.target, args.switch_account, package(HERE))
+    url = 'http://' + target.split('@')[-1] + ':8080/'
+    print(f'Deploying Record Room to {target}…', flush=True)
+    install(target, args.switch_account, package(HERE))
     try:
         count = verify(url)
     except (OSError, ValueError, KeyError) as exc:
@@ -97,7 +116,7 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, EOFError):
         sys.exit('Deployment interrupted.')
     except subprocess.CalledProcessError as exc:
         sys.exit(f'Deployment stopped (exit {exc.returncode}). Check the SSH or installer message above.')
