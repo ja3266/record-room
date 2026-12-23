@@ -1,0 +1,23 @@
+name: Checks
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run tests and check the CLI
+        run: |
+          python -m unittest -v
+          python deploy.py --help
+      - name: Check browser and shell syntax
+        run: |
+          node --check src/site/app.js
+          sh -n install.sh
+          sh -n 'scripts/Preview Discogs.command'

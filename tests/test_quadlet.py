@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch, Mock
 
 import deploy
-import pi_runtime as pi
+from infra import pi_runtime as pi
 
 
 class QuadletTests(unittest.TestCase):
@@ -54,7 +54,7 @@ class QuadletTests(unittest.TestCase):
         self.assertEqual(sync['Service']['Type'],'oneshot')
         self.assertFalse(sync['Service'].getboolean('RemainAfterExit'))
 
-    @patch('pi_runtime.pwd.getpwnam',return_value=Mock(pw_uid=111,pw_gid=222))
+    @patch('infra.pi_runtime.pwd.getpwnam',return_value=Mock(pw_uid=111,pw_gid=222))
     def test_armhf_build(self, pwd):
         image_id = 'a'*64
         (self.stage/'image-id').write_text('sha256:'+image_id)
@@ -69,8 +69,8 @@ class QuadletTests(unittest.TestCase):
         self.assertEqual(validate.call_count,2)
         self.assertIn('Image='+tag[-1], (units/'record-room.container').read_text())
 
-    @patch('pi_runtime.output', return_value='v1')
-    @patch('pi_runtime.activate')
+    @patch('infra.pi_runtime.output', return_value='v1')
+    @patch('infra.pi_runtime.activate')
     def test_incompatible_host_preserves_running_service(self, activate, output):
         with self.assertRaisesRegex(RuntimeError,'cgroup v2'):
             pi.main('quadlet')
@@ -112,7 +112,7 @@ class QuadletTests(unittest.TestCase):
             return original(args, **kwargs)
         with patch.object(pi,'status',return_value=True), patch.object(pi,'output',return_value='loaded'), \
              patch.object(pi,'check_web',side_effect=RuntimeError('bad image')), \
-             patch('pi_runtime.subprocess.run',side_effect=command), contextlib.redirect_stderr(io.StringIO()):
+             patch('infra.pi_runtime.subprocess.run',side_effect=command), contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaisesRegex(RuntimeError,'bad image'):
                 pi.activate(self.units,self.stage)
         self.assertEqual((pi.UNITS/pi.WEB).read_text(),'previous web service')
@@ -128,8 +128,8 @@ class QuadletTests(unittest.TestCase):
             deploy.main(['--runtime','quadlet'])
         self.assertEqual(run.call_count,4)
 
-    @patch('pi_runtime.activate')
-    @patch('pi_runtime.prepare_quadlets')
+    @patch('infra.pi_runtime.activate')
+    @patch('infra.pi_runtime.prepare_quadlets')
     def test_check_only_builds(self, prepare, activate):
         pi.main('check')
         prepare.assert_called_once()

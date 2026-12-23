@@ -42,7 +42,7 @@ for pkg in $packages; do
 done
 id record-room >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin record-room
 if [ "$check" = yes ]; then
-  exec /usr/bin/python3 pi_runtime.py check
+  exec /usr/bin/python3 infra/pi_runtime.py check
 fi
 install -d /opt/record-room/site
 install -d -o record-room -g record-room /var/lib/record-room
@@ -52,7 +52,7 @@ if [ -e "$config" ]; then
   chown root:root "$config"
   chmod 600 "$config"
 fi
-/usr/bin/python3 pi_runtime.py "$runtime"
+/usr/bin/python3 infra/pi_runtime.py "$runtime"
 base=http://127.0.0.1:8080
 if [ "$mode" = --csv ]; then
   systemctl disable --now record-room-sync.timer
