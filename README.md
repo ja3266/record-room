@@ -45,7 +45,7 @@ Local settings are outside the checkout. On macOS the data folder is `~/Library/
 
 ## Deploy to a Raspberry Pi
 
-Always name the SSH destination for a remote deployment. Replace the example with your Pi’s user and hostname. The Pi prompts for its own token, separate from your saved local account.
+For containers, see [Podman Quadlets on the Pi](#podman-quadlets-on-the-pi). Always name the SSH destination for a remote deployment. Replace the example with your Pi’s user and hostname. The Pi prompts for its own token, separate from your saved local account.
 
     python3 deploy.py --target admin@raspberrypi.local
 
@@ -60,6 +60,36 @@ The Pi needs Raspberry Pi OS, SSH, a user with sudo, and internet access for the
 
 The deployment script transfers only the required application files from this working directory, including local edits. It excludes Git history, sample records, credentials and caches. The token stays on the Pi in root-owned `/etc/record-room.conf` with mode 0600. The guest site does not receive it. Never pass a token in a command or commit it to Git.
 
+### Podman Quadlets on the Pi
+
+Keep using `python3 deploy.py` for local development. On a Pi, choose the runtime explicitly the first time. Omitting `--runtime` keeps the installed runtime and selects native systemd on a fresh Pi.
+
+**Preflight** is optional. It installs required packages, creates the unprivileged service account if missing, and builds and tests a local image. It runs the Pi's [Quadlet generator](https://docs.podman.io/en/v5.4.2/markdown/podman-systemd.unit.5.html) in isolation. It leaves the website, timer, catalog and credentials alone. Allow internet access for APT, Docker Hub and the Debian packages inside the image.
+
+    python3 deploy.py --target admin@raspberrypi.local --runtime quadlet --check
+
+**Install or migrate** with the following command. On a fresh device enter the Discogs token at the hidden prompt. For existing accounts the same credentials, cached covers and catalog are reused.
+
+    python3 deploy.py --target admin@raspberrypi.local --runtime quadlet
+
+**Update** with the usual command. The installer detects the installed Quadlet and rebuilds the local image. To return to native services, use the second command instead.
+
+    python3 deploy.py --target admin@raspberrypi.local
+    python3 deploy.py --target admin@raspberrypi.local --runtime native
+
+The installer targets Raspberry Pi OS Trixie with cgroup v2 and Podman 5.4. It selects linux/arm/v7 on armhf, linux/arm64 on arm64 and linux/amd64 on amd64. A build or generator failure stops deployment before switching services. During activation the installer backs up app files and service definitions. It attempts to restore them if systemd startup or the local website check fails. This rollback covers service activation, not subsequent account setup or LAN connectivity. Returning to native services leaves Podman and local images installed.
+
+- The system-wide Quadlets live in `/etc/containers/systemd/`. Podman runs under the system manager. Both application processes use the numeric UID and GID of the host's `record-room` user, with read-only root filesystems and all capabilities dropped.
+- `record-room.service` publishes TCP 8080, mounts `/var/lib/record-room` read-only and has no Discogs credentials.
+- The existing `record-room-sync.timer` triggers `record-room-sync.service` as a one-shot container. Only this container gets `/etc/record-room.conf` as its environment file and a writable catalog mount. Host-side account setup and CSV import remain available.
+- Both units reference the same locally tagged image and set `Pull=never`. Keep that image on disk. The Pi can serve cached data at boot without contacting a registry. Updates are manual and old image tags may consume storage.
+- The web unit starts through the Quadlet's Install section. On the Pi, check the generated paths and running container using the following commands. The sync container exits after each run.
+
+    systemctl show record-room.service record-room-sync.service -p FragmentPath
+    systemctl list-timers record-room-sync.timer
+    sudo podman ps
+    sudo podman images localhost/record-room
+
 ### Updates and other recipients
 
 | Task | Run from this folder |
@@ -72,7 +102,7 @@ The deployment script transfers only the required application files from this wo
 
 When replacing a collection, verify the detected username and type **y**. A rejected token, empty collection or declined switch leaves the existing account and catalog intact. The previous list can remain visible during setup, and old cover files can remain cached on the Pi. Switch on your trusted network before handing the Pi over. If two Pis are on the same network, give each a unique hostname or use its IP address.
 
-A normal update keeps the existing collection and sync settings, including manual CSV mode. The installer restarts only the Record Room website. It does not modify Raspotify, ALSA, audio devices or network settings. The daily timer runs around 4 a.m. and catches missed runs. Failed list downloads retry hourly. All collection folders and formats are included.
+A normal update keeps the existing collection and sync settings, including manual CSV mode. The installer restarts the Record Room website and resumes any active sync. Raspotify and ALSA stay on the host and neither container needs access to audio devices. The daily timer runs around 4 a.m. and catches missed runs. Failed list downloads retry hourly. All collection folders and formats are included.
 
 ### Troubleshooting
 
@@ -96,7 +126,7 @@ Repeat the transfer and import for changes. CSV mode uses graphic sleeves unless
 
 ## Verify before gifting
 
-    systemctl is-enabled record-room.service
+    systemctl is-enabled record-room.service  # Native reports enabled, Quadlet reports generated
     systemctl is-active record-room.service
     curl -fsS http://127.0.0.1:8080/collection.json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["records"]))'
 

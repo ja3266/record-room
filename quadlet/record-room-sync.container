@@ -1,0 +1,25 @@
+[Unit]
+Description=Update local Discogs catalog (Podman)
+ConditionPathExists=/etc/record-room.conf
+RequiresMountsFor=/var/lib/record-room
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=@IMAGE@
+Pull=never
+User=@UID@
+Group=@GID@
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Volume=/var/lib/record-room:/var/lib/record-room:rw
+EnvironmentFile=/etc/record-room.conf
+Exec=/usr/bin/python3 /app/sync.py
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+Nice=10
+Restart=on-failure
+RestartSec=1h

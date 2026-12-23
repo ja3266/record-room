@@ -13,6 +13,8 @@ import webbrowser
 
 HERE = Path(__file__).resolve().parent
 FILES = (
+    'Containerfile', '.containerignore', 'pi_runtime.py',
+    'quadlet/record-room.container', 'quadlet/record-room-sync.container',
     'install.sh', 'server.py', 'connect.py', 'sync.py', 'import_csv.py',
     'site/index.html', 'site/style.css', 'site/app.js',
     'record-room.service', 'record-room-sync.service', 'record-room-sync.timer',
@@ -36,7 +38,7 @@ def destination(value):
     return value
 
 
-def install(target, switch, payload):
+def install(target, switch, payload, runtime=None, check=False):
     # Share one SSH authentication between upload and the interactive sudo session.
     with tempfile.TemporaryDirectory(prefix='rr-', dir='/tmp') as temp:
         ssh = ['ssh', '-S', temp+'/ssh', '-o', 'ConnectTimeout=12']
@@ -54,6 +56,10 @@ def install(target, switch, payload):
             command = f'cd {stage} && sudo /bin/sh ./install.sh'
             if switch:
                 command += ' --switch-account'
+            if runtime:
+                command += {'quadlet': ' --quadlet', 'native': ' --native'}[runtime]
+            if check:
+                command += ' --check'
             subprocess.run(ssh + ['-t', target, command], check=True)
         finally:
             if stage:
@@ -85,11 +91,19 @@ def main(argv=None):
     modes.add_argument('--switch-account', action='store_true',
                        help='Connect or replace the Discogs account on the selected target')
     modes.add_argument('--sample', action='store_true', help='Use the offline sample locally, ignoring saved settings')
+    parser.add_argument('--runtime', choices=('quadlet', 'native'),
+                        help='Pi only. Migrate to Podman Quadlets or native services. Omit to keep the installed runtime.')
+    parser.add_argument('--check', action='store_true',
+                        help='With --runtime quadlet, install prerequisites and test the image without activating services')
     parser.add_argument('--port', type=int, help='Local HTTP port (default 8080)')
     parser.add_argument('--no-open', action='store_true', help='Skip opening a browser')
     args = parser.parse_args(argv)
     target = args.target or args.host or 'local'
+    if args.check and (args.runtime != 'quadlet' or args.switch_account):
+        parser.error('--check requires --runtime quadlet and cannot change accounts.')
     if target == 'local':
+        if args.runtime:
+            parser.error('--runtime requires an explicit SSH destination.')
         if args.port is not None and not 1 <= args.port <= 65535:
             parser.error('--port must be between 1 and 65535.')
         from local_deploy import serve
@@ -102,7 +116,10 @@ def main(argv=None):
         parser.error('Run this in an interactive terminal for the secure SSH prompts.')
     url = 'http://' + target.split('@')[-1] + ':8080/'
     print(f'Deploying Record Room to {target}…', flush=True)
-    install(target, args.switch_account, package(HERE))
+    install(target, args.switch_account, package(HERE), args.runtime, args.check)
+    if args.check:
+        print('Preflight passed. Rerun without --check to activate the Quadlets.')
+        return
     try:
         count = verify(url)
     except (OSError, ValueError, KeyError) as exc:
