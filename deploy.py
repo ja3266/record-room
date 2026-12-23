@@ -13,11 +13,11 @@ import webbrowser
 
 HERE = Path(__file__).resolve().parent
 FILES = (
-    'Containerfile', '.containerignore', 'pi_runtime.py',
-    'quadlet/record-room.container', 'quadlet/record-room-sync.container',
-    'install.sh', 'server.py', 'connect.py', 'sync.py', 'import_csv.py',
-    'site/index.html', 'site/style.css', 'site/app.js',
-    'record-room.service', 'record-room-sync.service', 'record-room-sync.timer',
+    'Containerfile', '.containerignore', 'infra/pi_runtime.py',
+    'infra/quadlet/record-room.container', 'infra/quadlet/record-room-sync.container',
+    'install.sh', 'src/server.py', 'src/connect.py', 'src/sync.py', 'src/import_csv.py',
+    'src/site/index.html', 'src/site/style.css', 'src/site/app.js',
+    'infra/systemd/record-room.service', 'infra/systemd/record-room-sync.service', 'infra/systemd/record-room-sync.timer',
 )
 
 
@@ -106,6 +106,8 @@ def main(argv=None):
             parser.error('--runtime requires an explicit SSH destination.')
         if args.port is not None and not 1 <= args.port <= 65535:
             parser.error('--port must be between 1 and 65535.')
+        # The same modules run as standalone scripts in /opt/record-room.
+        sys.path.insert(0, str(HERE / 'src'))
         from local_deploy import serve
         return serve(port=args.port or 8080, switch=args.switch_account,
                      sample=args.sample, open_browser=not args.no_open)

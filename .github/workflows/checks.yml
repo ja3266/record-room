@@ -1,0 +1,68 @@
+name: Checks and releases
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Draft version, for example v0.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Run tests and check the CLI
+        run: |
+          python -m unittest -v
+          python deploy.py --help
+      - name: Check browser and shell syntax
+        run: |
+          node --check src/site/app.js
+          sh -n install.sh
+          sh -n 'scripts/Preview Discogs.command'
+          sh -n scripts/package.sh
+      - name: Test the release archive
+        run: |
+          sh scripts/package.sh v0.0.0
+          unzip -q dist/record-room-v0.0.0.zip -d dist
+          cd dist/record-room-v0.0.0
+          python -m unittest -q
+
+  draft:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Package the tested commit
+        env:
+          VERSION: ${{ inputs.version }}
+        run: sh scripts/package.sh "$VERSION"
+      - name: Create a draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "$VERSION" --draft --target "$GITHUB_SHA" \
+            --title "The Record Room $VERSION" --generate-notes \
+            "dist/record-room-$VERSION.zip" "dist/record-room-$VERSION.zip.sha256"

@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 UNITS = Path('/etc/systemd/system')
 QUADLETS = Path('/etc/containers/systemd')
 GENERATOR = Path('/usr/lib/systemd/system-generators/podman-system-generator')
@@ -39,7 +39,7 @@ def status(verb, unit):
 def render(directory, image, uid, gid):
     for name in NAMES:
         filename = name + '.container'
-        template = (HERE/'quadlet'/filename).read_text()
+        template = (HERE/'infra/quadlet'/filename).read_text()
         (directory/filename).write_text(template.replace('@IMAGE@', image)
                                        .replace('@UID@', str(uid)).replace('@GID@', str(gid)))
 
@@ -112,14 +112,14 @@ def activate(quadlets, backup):
     # Keep the service names stable for the timer, account setup and journal.
     native = [UNITS/(name+'.service') for name in NAMES]
     containers = [QUADLETS/(name+'.container') for name in NAMES]
-    files = {APP/name: HERE/name for name in HOST_FILES}
-    files[UNITS/TIMER] = HERE/TIMER
+    files = {APP/name: HERE/'src'/name for name in HOST_FILES}
+    files[UNITS/TIMER] = HERE/'infra/systemd'/TIMER
     if quadlets:
         QUADLETS.mkdir(parents=True, exist_ok=True)
         files.update({path: quadlets/path.name for path in containers})
         obsolete = native
     else:
-        files.update({path: HERE/path.name for path in native})
+        files.update({path: HERE/'infra/systemd'/path.name for path in native})
         obsolete = containers
 
     saved = {}
