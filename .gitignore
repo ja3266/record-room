@@ -11,6 +11,7 @@ credentials.*
 
 # Discogs exports, synced snapshots and cached art
 collection.json
+initial.json
 *.csv
 covers/
 state/
